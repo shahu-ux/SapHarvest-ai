@@ -1,5 +1,4 @@
 export default async function handler(req, res) {
-  // CORS সেটআপ যাতে তোমার WordPress সাইট থেকে কল করা যায়
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
@@ -13,11 +12,12 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { message } = req.body;
+    const body = typeof req.body === "string" ? JSON.parse(req.body) : req.body;
+    const message = body?.message;
     const apiKey = process.env.GEMINI_API_KEY;
 
     if (!apiKey) {
-      return res.status(500).json({ error: "API key missing on server" });
+      return res.status(200).json({ reply: "Error: Vercel-এ GEMINI_API_KEY পাওয়া যায়নি।" });
     }
 
     const response = await fetch(
@@ -26,7 +26,7 @@ export default async function handler(req, res) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          system_instruction: {
+          systemInstruction: {
             parts: [
               {
                 text: "তুমি SapHarvest-এর AI কৃষি সহকারী। কৃষকদের ফসলের রোগ, লক্ষণ, প্রতিকার ও স্মার্ট ফার্মিং নিয়ে সহজ, সংক্ষিপ্ত ও বন্ধুসুলভ বাংলায় (অথবা ব্যবহারকারী যে ভাষায় প্রশ্ন করবে সেই ভাষায়) উত্তর দাও।"
@@ -39,12 +39,17 @@ export default async function handler(req, res) {
     );
 
     const data = await response.json();
+
+    if (data.error) {
+      return res.status(200).json({ reply: "API Error: " + data.error.message });
+    }
+
     const reply =
       data?.candidates?.[0]?.content?.parts?.[0]?.text ||
       "দুঃখিত, এই মুহূর্তে উত্তর দেওয়া যাচ্ছে না। আবার চেষ্টা করুন।";
 
     return res.status(200).json({ reply });
   } catch (err) {
-    return res.status(500).json({ error: "Server error" });
+    return res.status(200).json({ reply: "Server Error: " + err.message });
   }
 }
